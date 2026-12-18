@@ -4,8 +4,12 @@ using SqlSchemaMcp.MariaDb.Data;
 
 namespace SqlSchemaMcp.MariaDb;
 
-public sealed class MariaDbEngine(MariaDbSchema schema, MariaDbSchemaSnapshot schemaSnapshot)
-    : IDatabaseEngine, ISchemaCapability, ISchemaSnapshotCapability
+public sealed class MariaDbEngine(
+    MariaDbSchema schema,
+    MariaDbSchemaSnapshot schemaSnapshot,
+    MariaDbQuery query,
+    MariaDbDataSampling dataSampling)
+    : IDatabaseEngine, ISchemaCapability, ISchemaSnapshotCapability, IReadOnlyQueryCapability, IDataSamplingCapability
 {
     public DatabaseEngine Kind => DatabaseEngine.MariaDb;
 
@@ -41,4 +45,19 @@ public sealed class MariaDbEngine(MariaDbSchema schema, MariaDbSchemaSnapshot sc
 
     public Task<SchemaSnapshot> GetSchemaSnapshot(string database, CancellationToken ct) =>
         schemaSnapshot.GetSchemaSnapshot(database, ct);
+
+    public Task<string> ExecuteQuery(string database, string sql, CancellationToken ct) =>
+        query.ExecuteQuery(database, sql, ct);
+
+    public Task<string> SampleTableData(string database, string tableName, int rows, CancellationToken ct) =>
+        dataSampling.SampleTableData(database, tableName, rows, ct);
+
+    public Task<string> AnalyzeColumnDistribution(string database, string tableName, string columnName, CancellationToken ct) =>
+        dataSampling.AnalyzeColumnDistribution(database, tableName, columnName, ct);
+
+    public Task<string> FindNullableColumnsWithNoNulls(string database, string tableName, CancellationToken ct) =>
+        dataSampling.FindNullableColumnsWithNoNulls(database, tableName, ct);
+
+    public Task<string> FindDuplicateRows(string database, string tableName, string columns, int top, CancellationToken ct) =>
+        dataSampling.FindDuplicateRows(database, tableName, columns, top, ct);
 }

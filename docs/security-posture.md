@@ -19,8 +19,17 @@ ALTER ROLE db_datareader ADD MEMBER sqlschema_ro;
 
 Do this for every SQL Server database configured under `SqlServer:Databases` (both `poc`
 and `azure`, or whatever SQL Server names you configure). Object-form PostgreSQL or MariaDB
-entries are recognized by the multi-engine resolver, but they are not probed by the SQL Server
-permission gate until those engines provide their own permission probes.
+entries are recognized by the multi-engine resolver. MariaDB entries are probed by
+`MariaDbPermissionProbe` (see below); PostgreSQL entries are not probed until that engine
+provides its own permission probe.
+
+For MariaDB, grant the login `SELECT` (and optionally `SHOW VIEW`) on the database only:
+
+```sql
+CREATE USER 'sqlschema_ro'@'%' IDENTIFIED BY '...';
+GRANT SELECT, SHOW VIEW ON `your_db`.* TO 'sqlschema_ro'@'%';
+-- Do NOT grant INSERT, UPDATE, DELETE, EXECUTE, ALL PRIVILEGES, or GRANT OPTION.
+```
 
 ---
 
@@ -35,10 +44,26 @@ SQL Server has both enforcement pieces: `SqlServerPermissionProbe` checks login 
 at startup, and `SqlStatementValidator` uses ScriptDom to reject non-SELECT statements for
 `execute_query`.
 
-PostgreSQL and MariaDB currently expose schema browsing and schema snapshot capabilities
-only. They do not expose row-level query execution or data sampling, so no in-process
-statement guard exists for those engines yet. Future PostgreSQL/MariaDB row-level tools must
-provide their own read-only permission probe and statement guard before being enabled.
+MariaDB has three enforcement pieces for its row-level tools (`execute_query` and data
+sampling):
+
+- `MariaDbPermissionProbe` reads `SHOW GRANTS` at startup. Every privilege outside the
+  read-only allowlist (`USAGE`, `SELECT`, `SHOW VIEW`, `SHOW DATABASES`, `PROCESS`, and the
+  monitor privileges) is reported as write access, including `EXECUTE` and `GRANT OPTION`.
+  Privileges inherited through roles are not expanded.
+- `MariaDbStatementValidator` permits only a single `SELECT`/`WITH` statement. It rejects
+  executable comments (`/*! ... */`), backslash escapes in string literals, `INTO`
+  (`OUTFILE`/`DUMPFILE`/variables), `FOR UPDATE`, `LOCK IN SHARE MODE`, user and system
+  variables, and side-effect functions such as `LOAD_FILE`, `SLEEP`, `BENCHMARK`, `GET_LOCK`,
+  and `NEXTVAL`. There is no MariaDB parser equivalent to ScriptDom, so this is a tokenizing
+  allowlist plus keyword blocklist, not a full parse.
+- Every MariaDB query and sampling call runs inside `START TRANSACTION READ ONLY` that is never
+  committed, so the server itself rejects writes to regular tables even if the validator
+  misses something.
+
+PostgreSQL currently exposes schema browsing and schema snapshot capabilities only. Future
+PostgreSQL row-level tools must provide their own read-only permission probe and statement
+guard before being enabled.
 Capabilities outside the implemented schema/snapshot slice return `UNSUPPORTED:` with the
 missing capability contract so the user can ask a developer for the exact engine support needed.
 

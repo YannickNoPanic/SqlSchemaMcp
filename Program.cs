@@ -12,6 +12,7 @@ using SqlSchemaMcp.Engines;
 using SqlSchemaMcp.MariaDb;
 using SqlSchemaMcp.MariaDb.Configuration;
 using SqlSchemaMcp.MariaDb.Data;
+using SqlSchemaMcp.MariaDb.Security;
 using SqlSchemaMcp.Postgres;
 using SqlSchemaMcp.Postgres.Configuration;
 using SqlSchemaMcp.Postgres.Data;
@@ -232,6 +233,8 @@ static void RegisterServices(IConfiguration configuration, IServiceCollection se
     services.AddSingleton<PostgresEngine>();
     services.AddSingleton<MariaDbSchema>();
     services.AddSingleton<MariaDbSchemaSnapshot>();
+    services.AddSingleton<MariaDbQuery>();
+    services.AddSingleton<MariaDbDataSampling>();
     services.AddSingleton<MariaDbEngine>();
     services.AddSingleton<ICapabilityResolver>(sp =>
         new CapabilityResolver(
@@ -243,6 +246,7 @@ static void RegisterServices(IConfiguration configuration, IServiceCollection se
                 [DatabaseEngine.MariaDb] = sp.GetRequiredService<MariaDbEngine>()
             }));
     services.AddSingleton<IPermissionProbe, SqlServerPermissionProbe>();
+    services.AddSingleton<MariaDbPermissionProbe>();
     services.AddSingleton<IAuditLog, FileAuditLog>();
 }
 
@@ -251,6 +255,8 @@ static async Task<bool> RunStartupGateAsync(IServiceProvider services, Cancellat
     var options = services.GetRequiredService<IOptions<SqlServerOptions>>().Value;
     var security = services.GetRequiredService<IOptions<SecurityOptions>>().Value;
     var probe = services.GetRequiredService<IPermissionProbe>();
+    var mariaDbOptions = services.GetRequiredService<IOptions<MariaDbEngineOptions>>().Value;
+    var mariaDbProbe = services.GetRequiredService<MariaDbPermissionProbe>();
 
     var configurationErrors = options.GetConfigurationErrors();
     foreach (var error in configurationErrors)
@@ -261,6 +267,8 @@ static async Task<bool> RunStartupGateAsync(IServiceProvider services, Cancellat
     var results = new List<LoginPermissionResult>();
     foreach (var (name, connectionString) in options.Databases)
         results.Add(await probe.ProbeAsync(name, connectionString, ct));
+    foreach (var (name, connectionString) in mariaDbOptions.Databases)
+        results.Add(await mariaDbProbe.ProbeAsync(name, connectionString, ct));
 
     var decision = ReadOnlyStartupGate.Evaluate(results, security);
 

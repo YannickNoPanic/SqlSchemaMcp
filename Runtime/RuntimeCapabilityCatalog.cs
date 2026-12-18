@@ -25,8 +25,21 @@ public static class RuntimeCapabilityCatalog
         "SharedAnalysis"
     ];
 
-    public static IReadOnlyList<string> Supported(DatabaseEngine engine) =>
-        engine == DatabaseEngine.SqlServer ? SqlServerCapabilities : SnapshotCapabilities;
+    private static readonly IReadOnlyList<string> MariaDbCapabilities =
+    [
+        "Query",
+        "Schema",
+        "SchemaSnapshot",
+        "SharedAnalysis",
+        "DataSampling"
+    ];
+
+    public static IReadOnlyList<string> Supported(DatabaseEngine engine) => engine switch
+    {
+        DatabaseEngine.SqlServer => SqlServerCapabilities,
+        DatabaseEngine.MariaDb => MariaDbCapabilities,
+        _ => SnapshotCapabilities
+    };
 
     public static IReadOnlyList<string> Unsupported(DatabaseEngine engine)
     {

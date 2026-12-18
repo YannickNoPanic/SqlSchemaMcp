@@ -60,6 +60,49 @@ public sealed class MultiEngineCapabilityRegistrationTests
         capability.Should().BeSameAs(engine);
     }
 
+    [Fact]
+    public void TryResolve_MariaDbReadOnlyQueryCapability_ReturnsMariaDbEngine()
+    {
+        var engine = CreateMariaDbEngine();
+        var resolver = new CapabilityResolver(
+            [new DatabaseConfig("legacy", DatabaseEngine.MariaDb, "Server=localhost;Database=legacy;")],
+            new Dictionary<DatabaseEngine, object> { [DatabaseEngine.MariaDb] = engine });
+
+        var found = resolver.TryResolve<IReadOnlyQueryCapability>("legacy", out var kind, out var capability);
+
+        found.Should().BeTrue();
+        kind.Should().Be(DatabaseEngine.MariaDb);
+        capability.Should().BeSameAs(engine);
+    }
+
+    [Fact]
+    public void TryResolve_MariaDbDataSamplingCapability_ReturnsMariaDbEngine()
+    {
+        var engine = CreateMariaDbEngine();
+        var resolver = new CapabilityResolver(
+            [new DatabaseConfig("legacy", DatabaseEngine.MariaDb, "Server=localhost;Database=legacy;")],
+            new Dictionary<DatabaseEngine, object> { [DatabaseEngine.MariaDb] = engine });
+
+        var found = resolver.TryResolve<IDataSamplingCapability>("legacy", out var kind, out var capability);
+
+        found.Should().BeTrue();
+        kind.Should().Be(DatabaseEngine.MariaDb);
+        capability.Should().BeSameAs(engine);
+    }
+
+    [Fact]
+    public void TryResolve_MariaDbSqlServerDiagnosticsCapability_ReturnsFalse()
+    {
+        var resolver = new CapabilityResolver(
+            [new DatabaseConfig("legacy", DatabaseEngine.MariaDb, "Server=localhost;Database=legacy;")],
+            new Dictionary<DatabaseEngine, object> { [DatabaseEngine.MariaDb] = CreateMariaDbEngine() });
+
+        var found = resolver.TryResolve<ISqlServerDiagnosticsCapability>("legacy", out _, out var capability);
+
+        found.Should().BeFalse();
+        capability.Should().BeNull();
+    }
+
     private static PostgresEngine CreatePostgresEngine()
     {
         var options = Options.Create(new PostgresEngineOptions());
@@ -74,7 +117,9 @@ public sealed class MultiEngineCapabilityRegistrationTests
         var options = Options.Create(new MariaDbEngineOptions());
         var schema = new MariaDbSchema(options, NullLogger<MariaDbSchema>.Instance);
         var snapshot = new MariaDbSchemaSnapshot(options, NullLogger<MariaDbSchemaSnapshot>.Instance);
+        var query = new MariaDbQuery(options, NullLogger<MariaDbQuery>.Instance);
+        var sampling = new MariaDbDataSampling(options, NullLogger<MariaDbDataSampling>.Instance);
 
-        return new MariaDbEngine(schema, snapshot);
+        return new MariaDbEngine(schema, snapshot, query, sampling);
     }
 }

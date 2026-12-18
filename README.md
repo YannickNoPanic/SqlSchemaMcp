@@ -5,8 +5,9 @@ read-only data access for debugging: a validated single-SELECT `execute_query` t
 bounded row sampling and column-distribution tools. It never modifies data or schema.
 
 The runtime has a capability-based engine boundary. SQL Server is the complete engine.
-PostgreSQL and MariaDB currently support schema browsing plus shared snapshot-backed
-analysis; capabilities outside that slice return `UNSUPPORTED:`.
+MariaDB supports schema browsing, shared snapshot-backed analysis, `execute_query`, and the
+data-sampling tools. PostgreSQL supports schema browsing plus shared snapshot-backed analysis.
+Capabilities outside each engine's slice return `UNSUPPORTED:`.
 
 Read-only is enforced on two levels: a startup gate that refuses to run against a login
 with write permissions, and a parser-based allowlist that permits only SELECT/CTE queries.
@@ -196,9 +197,10 @@ SQLMCP_SqlServer__Databases__legacy__ConnectionString=Server=localhost;Database=
 
 SQL Server supports the full tool set. PostgreSQL and MariaDB support the shared schema
 capability and schema snapshot capability, which covers schema browsing and shared analysis
-tools such as naming, missing foreign key, and missing index analysis. SQL Server-only,
-query, data sampling, diagnostics, security, and pipeline tools return `UNSUPPORTED:` for
-PostgreSQL/MariaDB until those engines implement the specific capability. If you need a
+tools such as naming, missing foreign key, and missing index analysis. MariaDB additionally
+supports `execute_query` and the data-sampling tools. SQL Server-only, diagnostics, security,
+and pipeline tools return `UNSUPPORTED:` for PostgreSQL/MariaDB, and query and data-sampling
+tools return `UNSUPPORTED:` for PostgreSQL, until those engines implement the capability. If you need a
 missing capability, ask the developer to add support for that engine.
 
 Unsupported responses include the missing capability contract, for example:
@@ -207,9 +209,10 @@ Unsupported responses include the missing capability contract, for example:
 UNSUPPORTED: Tool 'ExecuteQuery' is not available for engine 'Postgres'. Ask the developer to add 'IReadOnlyQueryCapability' support for this engine.
 ```
 
-Startup read-only probing is SQL Server-specific. Object-form PostgreSQL or MariaDB entries
-are kept in the resolver and routed to their engine projects, but they are not passed to the
-SQL Server permission probe. Use read-only PostgreSQL/MariaDB credentials.
+Startup read-only probing covers SQL Server and MariaDB. MariaDB logins are checked with
+`SHOW GRANTS`; any privilege beyond `SELECT`, `SHOW VIEW`, `USAGE` and the monitor privileges
+(including `EXECUTE`) counts as write access. PostgreSQL entries are not probed yet. Use
+read-only PostgreSQL/MariaDB credentials.
 
 ### `.env` and environment variables
 
@@ -243,12 +246,14 @@ environment-variable assignment instead of just the SQL Server connection string
 
 This server is read-only by design, enforced at two levels rather than by convention alone:
 
-- **Startup gate** — on launch, every configured SQL Server database login is probed for write
-  permissions. See `docs/security-posture.md` for the writable-login policy and the two settings
+- **Startup gate** — on launch, every configured SQL Server and MariaDB database login is probed
+  for write permissions. See `docs/security-posture.md` for the writable-login policy and the two settings
   that control it.
 - **Statement allowlist** — `execute_query` parses every statement with the T-SQL parser and
   permits only a single SELECT or CTE. Writes, DDL, `EXEC`, `OPENQUERY`/`OPENROWSET`/`OPENDATASOURCE`,
-  `SELECT ... INTO`, and multi-statement batches are all rejected.
+  `SELECT ... INTO`, and multi-statement batches are all rejected. For MariaDB, a dedicated
+  validator applies the same single-SELECT rule, and every MariaDB query and sampling call also
+  runs inside a `READ ONLY` transaction.
 
 Row-level data access is real, not simulated: `execute_query`, `SampleTableData`,
 `AnalyzeColumnDistribution`, and `FindDuplicateRows` return actual row values (bounded to

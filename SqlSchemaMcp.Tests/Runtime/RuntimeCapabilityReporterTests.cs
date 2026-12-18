@@ -46,6 +46,17 @@ public sealed class RuntimeCapabilityReporterTests
     }
 
     [Fact]
+    public void ListEngineCapabilities_MariaDb_ShowsQueryAndDataSamplingAsSupported()
+    {
+        var sut = new RuntimeCapabilityReporter([]);
+
+        var result = sut.ListEngineCapabilities();
+
+        result.Should().Contain("Supported: Query, Schema, SchemaSnapshot, SharedAnalysis, DataSampling");
+        result.Should().Contain("Unsupported: SchemaExtras, SqlServerAnalysis, Diagnostics, Pipeline, Security");
+    }
+
+    [Fact]
     public void CheckConfiguration_WithNoDatabases_ReturnsActionableError()
     {
         var sut = new RuntimeCapabilityReporter([]);

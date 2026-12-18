@@ -158,14 +158,4 @@ public sealed partial class MariaDbSchema
         if (!any)
             sb.AppendLine("  (none)");
     }
-
-    private static (string? Schema, string Name) ParseSchemaObject(string objectName)
-    {
-        var trimmed = objectName.Trim().Trim('`');
-        if (!trimmed.Contains('.'))
-            return (null, trimmed);
-
-        var parts = trimmed.Split('.', 2);
-        return (parts[0].Trim('`'), parts[1].Trim('`'));
-    }
 }
